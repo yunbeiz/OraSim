@@ -4,7 +4,7 @@ Fine-tuned checkpoints of Amazon FAR's [Ora](https://github.com/amazon-far/Ora) 
 for simulation benchmarks, with the code to train and evaluate them. The checkpoints are standard LeRobot `ora` policies:
 they load with `OraPolicy.from_pretrained`, and their action codecs with `--policy.action_codec`.
 
-**[Blog post](https://yunbeizhang.github.io/blog/orasim/)** · **[Models on Hugging Face](https://huggingface.co/OraSim)** · **[Training curves on W&B](https://wandb.ai/yunbei-zhang/OraSim)**
+**[Blog post](https://yunbeizhang.github.io/orasim/)** · **[Models on Hugging Face](https://huggingface.co/OraSim)** · **[Training curves on W&B](https://wandb.ai/yunbei-zhang/OraSim)**
 
 ## News
 
@@ -134,7 +134,7 @@ Code and checkpoints are released under Apache-2.0, as Ora and LeRobot are.
 ```bibtex
 @misc{zhang2026orasim,
   title  = {OraSim: Fine-tuning Ora on Simulation Benchmarks},
-  author = {Zhang, Yunbei},
+  author = {Zhang, Yunbei and Wang, Haiyang},
   year   = {2026},
   url    = {https://github.com/yunbeiz/OraSim}
 }
