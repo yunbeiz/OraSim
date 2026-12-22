@@ -8,11 +8,13 @@ RoboTwin's evaluation walks test seeds upward from 100000, runs the scripted exp
 plan succeeds; the policy is then evaluated on exactly those seeds. The seeds already in seeds_official.json are kept, and the search
 continues after the largest one. Run it in RoboTwin's environment with RoboTwin's folder as the working directory, like worker.py.
 The expert plans its motions with CuRobo, so this needs RoboTwin's full install (worker.py does not).
-CuRobo gives up on a plan after 10 s of wall time, and with many processes on one GPU it drops solvable seeds without an
-error (16 of 61 in one check). Use few processes per GPU or raise CuRobo's time limit (300 s works), and spot-check a few
-official seeds first: the expert should solve them all.
-Each (configuration, task) pair is searched by one process; finished pairs are written to the output as they complete, and a second
-start continues from the output.
+
+CuRobo gives up on a plan after 10 s of wall time by default. With several processes on one GPU that drops solvable seeds without an
+error (16 of 61 in one check), so the limit is raised to --plan-timeout (300 s); RoboTwin still makes at most 10 attempts per plan.
+Spot-check a few official seeds first with --tasks and --target 22: the expert should solve them all.
+
+One process searches one (configuration, task) pair and saves its progress after every seed to <out>.parts/, so a restart continues
+where it stopped; finished pairs are merged into --out.
 """
 
 import argparse
@@ -27,13 +29,40 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 FIRST_TEST_SEED = 100000
 
 
-def search(config: str, task: str, have: list, target: int, limit: int) -> tuple[str, str, list, int]:
+def raise_plan_timeout(seconds: float) -> None:
+    """Make CuRobo's MotionGenPlanConfig default to `seconds` of planning time (RoboTwin's planner leaves the default, 10 s)."""
+    try:
+        import curobo.wrap.reacher.motion_gen as motion_gen
+    except ImportError:
+        return
+    base = motion_gen.MotionGenPlanConfig
+    if getattr(base, "_find_seeds_timeout", None) == seconds:
+        return
+
+    class PlanConfig(base):
+        _find_seeds_timeout = seconds
+
+        def __init__(self, *args, timeout: float = seconds, **kwargs):
+            super().__init__(*args, timeout=timeout, **kwargs)
+
+    motion_gen.MotionGenPlanConfig = PlanConfig
+
+
+def save(path: Path, data: dict) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data))
+    os.replace(tmp, path)
+
+
+def search(config: str, task: str, have: list, start: int, tried: int, target: int, limit: int, part: Path,
+           plan_timeout: float) -> tuple[str, str, list, int]:
     """Entries are [seed, info]: the expert episode's `info`, which the instruction generator reads (as in seeds_official.json)."""
+    raise_plan_timeout(plan_timeout)
     import importlib
 
     from sim import env_args
 
-    seeds, seed, tried = list(have), (max(s for s, _ in have) + 1 if have else FIRST_TEST_SEED), 0
+    seeds, seed = list(have), start
     args = env_args(task, config)
     while len(seeds) < target and tried < limit:
         env = getattr(importlib.import_module(f"envs.{task}"), task)()
@@ -51,6 +80,7 @@ def search(config: str, task: str, have: list, target: int, limit: int) -> tuple
         if solved:
             seeds.append([seed, info["info"]])
         seed, tried = seed + 1, tried + 1
+        save(part, {"seeds": seeds, "next": seed, "tried": tried})
     return config, task, seeds, tried
 
 
@@ -61,20 +91,32 @@ def main() -> None:
     p.add_argument("--target", type=int, default=100, help="seeds per task and configuration")
     p.add_argument("--configs", default="demo_clean,demo_randomized")
     p.add_argument("--tasks", default="", help="default: every task in --seeds")
-    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--workers", type=int, default=4)
     p.add_argument("--limit", type=int, default=2000, help="most seeds to try per pair")
+    p.add_argument("--plan-timeout", type=float, default=300.0, help="seconds CuRobo may spend on one plan")
     a = p.parse_args()
     found = json.loads(a.out.read_text()) if a.out.exists() else json.loads(a.seeds.read_text())
+    parts = a.out.parent / (a.out.name + ".parts")
+    parts.mkdir(parents=True, exist_ok=True)
     jobs = []
     for config in a.configs.split(","):
         tasks = a.tasks.split(",") if a.tasks else sorted(found[config])
         for task in tasks:
             have = list(found.setdefault(config, {}).get(task, []))
-            if len(have) < a.target:
-                jobs.append((config, task, have))
+            start, tried = (max(s for s, _ in have) + 1 if have else FIRST_TEST_SEED), 0
+            part = parts / f"{config}__{task}.json"
+            if part.exists():  # an earlier, unfinished search of this pair
+                saved = json.loads(part.read_text())
+                if len(saved["seeds"]) >= len(have):
+                    have, start, tried = saved["seeds"], saved["next"], saved["tried"]
+            if len(have) < a.target and tried < a.limit:
+                jobs.append((config, task, have, start, tried, part))
+            elif len(have) > len(found[config].get(task, [])):
+                found[config][task] = have
+    save(a.out, found)
     print(f"{len(jobs)} (configuration, task) pairs to extend to {a.target} seeds", flush=True)
     with ProcessPoolExecutor(a.workers) as pool:
-        futures = [pool.submit(search, c, t, h, a.target, a.limit) for c, t, h in jobs]
+        futures = [pool.submit(search, c, t, h, s0, n0, a.target, a.limit, part, a.plan_timeout) for c, t, h, s0, n0, part in jobs]
         for f in as_completed(futures):
             try:
                 config, task, seeds, tried = f.result()
@@ -82,7 +124,7 @@ def main() -> None:
                 traceback.print_exc()
                 continue
             found[config][task] = seeds
-            a.out.write_text(json.dumps(found, indent=1))
+            save(a.out, found)
             flag = "" if len(seeds) >= a.target else f"  (only {len(seeds)} after {tried} tries)"
             print(f"{config:16s} {task:32s} {len(seeds)} seeds{flag}", flush=True)
 
