@@ -4,7 +4,7 @@ Fine-tuned checkpoints of Amazon FAR's [Ora](https://github.com/amazon-far/Ora) 
 for simulation benchmarks, with the code to train and evaluate them. The checkpoints are standard LeRobot `ora` policies:
 they load with `OraPolicy.from_pretrained`, and their action codecs with `--policy.action_codec`.
 
-**[Blog post](https://yunbeizhang.github.io/blog/orasim/)** · **[Models on Hugging Face](https://huggingface.co/OraSim)**
+**[Blog post](https://yunbeizhang.github.io/blog/orasim/)** · **[Models on Hugging Face](https://huggingface.co/OraSim)** · **[Training curves on W&B](https://wandb.ai/yunbei-zhang/OraSim)**
 
 ## News
 
@@ -63,7 +63,7 @@ cost little; moving the target or the receptacle while the robot is on its way c
 
 <p align="center"><img src="docs/assets/recipe.svg" width="85%" alt="LIBERO success after each change"></p>
 
-Each row changes one thing; the number of episodes behind each score is in brackets. Details and the runs that did not make it are in
+The loss curves of the released run and its LoRA counterpart are public on [W&B](https://wandb.ai/yunbei-zhang/OraSim). Each row changes one thing; the number of episodes behind each score is in brackets. Details and the runs that did not make it are in
 [benchmarks/libero](benchmarks/libero).
 
 ## Quick start
