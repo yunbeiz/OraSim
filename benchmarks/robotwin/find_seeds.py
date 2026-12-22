@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Extend seeds_official.json to N expert-solvable seeds per task and configuration, as RoboTwin's script/eval_policy.py picks them.
 
-    cd $ROBOTWIN_ROOT && $ROBOTWIN_PYTHON /path/to/OraSim/benchmarks/robotwin/find_seeds.py --target 100 --workers 4 \
+    cd $ROBOTWIN_ROOT && $ROBOTWIN_PYTHON /path/to/OraSim/benchmarks/robotwin/find_seeds.py --target 100 --workers 16 --gpus 0,1,2,3,4,5,6,7 \\
         --out /path/to/OraSim/benchmarks/robotwin/seeds_100.json
 
 RoboTwin's evaluation walks test seeds upward from 100000, runs the scripted expert on each one and keeps the seeds where the expert's
@@ -19,6 +19,7 @@ where it stopped; finished pairs are merged into --out.
 
 import argparse
 import json
+import multiprocessing
 import os
 import sys
 import traceback
@@ -46,6 +47,15 @@ def raise_plan_timeout(seconds: float) -> None:
             super().__init__(*args, timeout=timeout, **kwargs)
 
     motion_gen.MotionGenPlanConfig = PlanConfig
+
+
+def init_worker(gpus: list, counter) -> None:
+    """Give each worker process one GPU, round robin, before it touches CUDA."""
+    with counter.get_lock():
+        k = counter.value
+        counter.value += 1
+    if gpus:
+        os.environ["CUDA_VISIBLE_DEVICES"] = gpus[k % len(gpus)]
 
 
 def save(path: Path, data: dict) -> None:
@@ -118,13 +128,16 @@ def main() -> None:
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--limit", type=int, default=2000, help="most seeds to try per pair")
     p.add_argument("--plan-timeout", type=float, default=300.0, help="seconds CuRobo may spend on one plan")
+    p.add_argument("--gpus", default="", help="comma-separated GPU ids shared out over the workers (default: as visible)")
     p.add_argument("--verify", type=int, default=0, help="only re-run the expert on the first N listed seeds of each pair and report")
     a = p.parse_args()
+    pool_args = dict(max_workers=a.workers, initializer=init_worker,
+                     initargs=([g for g in a.gpus.split(",") if g], multiprocessing.Value("i", 0)))
     if a.verify:
         listed = json.loads(a.seeds.read_text())
         pairs = [(c, t, listed[c][t][: a.verify]) for c in a.configs.split(",") for t in (a.tasks.split(",") if a.tasks else sorted(listed[c]))]
         total = agree = 0
-        with ProcessPoolExecutor(a.workers) as pool:
+        with ProcessPoolExecutor(**pool_args) as pool:
             for f in as_completed([pool.submit(verify, c, t, s, a.plan_timeout) for c, t, s in pairs]):
                 config, task, solved, n = f.result()
                 total, agree = total + n, agree + solved
@@ -151,7 +164,7 @@ def main() -> None:
                 found[config][task] = have
     save(a.out, found)
     print(f"{len(jobs)} (configuration, task) pairs to extend to {a.target} seeds", flush=True)
-    with ProcessPoolExecutor(a.workers) as pool:
+    with ProcessPoolExecutor(**pool_args) as pool:
         futures = [pool.submit(search, c, t, h, s0, n0, a.target, a.limit, part, a.plan_timeout) for c, t, h, s0, n0, part in jobs]
         for f in as_completed(futures):
             try:
