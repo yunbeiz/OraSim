@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Extend seeds_official.json to N expert-solvable seeds per task and configuration, as RoboTwin's script/eval_policy.py picks them.
 
-    cd $ROBOTWIN_ROOT && $ROBOTWIN_PYTHON /path/to/OraSim/benchmarks/robotwin/find_seeds.py --target 100 --workers 16 \
+    cd $ROBOTWIN_ROOT && $ROBOTWIN_PYTHON /path/to/OraSim/benchmarks/robotwin/find_seeds.py --target 100 --workers 4 \
         --out /path/to/OraSim/benchmarks/robotwin/seeds_100.json
 
 RoboTwin's evaluation walks test seeds upward from 100000, runs the scripted expert on each one and keeps the seeds where the expert's
 plan succeeds; the policy is then evaluated on exactly those seeds. The seeds already in seeds_official.json are kept, and the search
 continues after the largest one. Run it in RoboTwin's environment with RoboTwin's folder as the working directory, like worker.py.
 The expert plans its motions with CuRobo, so this needs RoboTwin's full install (worker.py does not).
+CuRobo gives up on a plan after 10 s of wall time, and with many processes on one GPU it drops solvable seeds without an
+error (16 of 61 in one check). Use few processes per GPU or raise CuRobo's time limit (300 s works), and spot-check a few
+official seeds first: the expert should solve them all.
 Each (configuration, task) pair is searched by one process; finished pairs are written to the output as they complete, and a second
 start continues from the output.
 """
