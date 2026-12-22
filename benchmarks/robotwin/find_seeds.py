@@ -15,6 +15,8 @@ Check the setup first with --verify 2: the expert should solve (nearly) all list
 
 One process searches one (configuration, task) pair and saves its progress after every seed to <out>.parts/, so a restart continues
 where it stopped; finished pairs are merged into --out.
+A pair whose expert rarely succeeds (put_object_cabinet: about 1 seed in 7 to 14) holds one process for hours; --chunk 25
+searches every remaining pair in blocks of 25 seeds on all workers at once, with the same result.
 """
 
 import argparse
@@ -23,7 +25,7 @@ import multiprocessing
 import os
 import sys
 import traceback
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, as_completed, wait
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -94,6 +96,31 @@ def search(config: str, task: str, have: list, start: int, tried: int, target: i
     return config, task, seeds, tried
 
 
+def search_chunk(config: str, task: str, start: int, length: int, plan_timeout: float) -> tuple[str, str, int, list]:
+    """Try every seed in [start, start + length) and return the solvable ones, in order (for --chunk)."""
+    raise_plan_timeout(plan_timeout)
+    import importlib
+
+    from sim import env_args
+
+    args, solved = env_args(task, config), []
+    for seed in range(start, start + length):
+        env = getattr(importlib.import_module(f"envs.{task}"), task)()
+        try:
+            env.setup_demo(now_ep_num=0, seed=seed, is_test=True, **args)
+            info = env.play_once()
+            if env.plan_success and env.check_success():
+                solved.append([seed, info["info"]])
+        except Exception:
+            pass
+        finally:
+            try:
+                env.close_env()
+            except Exception:
+                pass
+    return config, task, start, solved
+
+
 def verify(config: str, task: str, seeds: list, plan_timeout: float) -> tuple[str, str, int, int]:
     """Run the expert on seeds that are listed as solvable and count how many it solves here."""
     raise_plan_timeout(plan_timeout)
@@ -118,6 +145,72 @@ def verify(config: str, task: str, seeds: list, plan_timeout: float) -> tuple[st
     return config, task, solved, len(seeds)
 
 
+def search_in_chunks(jobs: list, found: dict, a, pool_args: dict) -> None:
+    """Search each pair's seeds in blocks of a.chunk, many blocks at once. A pair is done when the blocks finished without a
+    gap from its first unsearched seed hold enough solvable seeds; those are taken in seed order, so the result is the
+    same as the one-by-one search. Finished blocks are saved to <pair>.chunks.json, so a restart repeats none."""
+    C, state = a.chunk, {}
+    for config, task, have, start, tried, part in jobs:
+        file = part.with_name(part.stem + ".chunks.json")
+        saved = json.loads(file.read_text()) if file.exists() else dict(base=start, done={})
+        state[(config, task)] = dict(have=have, base=saved["base"], done=saved["done"], file=file, left=a.limit - tried, open=True)
+
+    def prefix(st):
+        got, s = [], st["base"]
+        while str(s) in st["done"]:
+            got, s = got + st["done"][str(s)], s + C
+        return got, s - st["base"]
+
+    def close(key, st):
+        got, span = prefix(st)
+        if len(st["have"]) + len(got) >= a.target or span >= st["left"]:
+            seeds = (st["have"] + got)[: a.target]
+            found[key[0]][key[1]], st["open"] = seeds, False
+            save(a.out, found)
+            flag = "" if len(seeds) >= a.target else f"  (only {len(seeds)} within the limit)"
+            print(f"{key[0]:16s} {key[1]:32s} {len(seeds)} seeds{flag}", flush=True)
+
+    for key, st in state.items():
+        close(key, st)
+    nxt = {key: st["base"] for key, st in state.items()}
+    with ProcessPoolExecutor(**pool_args) as pool:
+        running = {}
+
+        def fill():
+            while len(running) < a.workers:
+                added = False
+                for key, st in state.items():
+                    if len(running) >= a.workers:
+                        break
+                    s = nxt[key]
+                    while str(s) in st["done"]:
+                        s += C
+                    if not st["open"] or s - st["base"] >= st["left"]:
+                        continue
+                    nxt[key] = s + C
+                    running[pool.submit(search_chunk, key[0], key[1], s, C, a.plan_timeout)] = key
+                    added = True
+                if not added:
+                    return
+
+        fill()
+        while running:
+            finished, _ = wait(running, return_when=FIRST_COMPLETED)
+            for f in finished:
+                key = running.pop(f)
+                try:
+                    _, _, start, solved = f.result()
+                except Exception:
+                    traceback.print_exc()
+                    continue
+                st = state[key]
+                st["done"][str(start)] = solved
+                save(st["file"], dict(base=st["base"], done=st["done"]))
+                if st["open"]:
+                    close(key, st)
+            fill()
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--seeds", type=Path, default=Path(__file__).with_name("seeds_official.json"))
@@ -129,6 +222,8 @@ def main() -> None:
     p.add_argument("--limit", type=int, default=2000, help="most seeds to try per pair")
     p.add_argument("--plan-timeout", type=float, default=300.0, help="seconds CuRobo may spend on one plan")
     p.add_argument("--gpus", default="", help="comma-separated GPU ids shared out over the workers (default: as visible)")
+    p.add_argument("--chunk", type=int, default=0,
+                   help="split each pair's seeds into blocks of this size searched in parallel (for slow pairs); 0: one process per pair")
     p.add_argument("--verify", type=int, default=0, help="only re-run the expert on the first N listed seeds of each pair and report")
     a = p.parse_args()
     pool_args = dict(max_workers=a.workers, initializer=init_worker,
@@ -164,6 +259,9 @@ def main() -> None:
                 found[config][task] = have
     save(a.out, found)
     print(f"{len(jobs)} (configuration, task) pairs to extend to {a.target} seeds", flush=True)
+    if a.chunk:
+        search_in_chunks(jobs, found, a, pool_args)
+        return
     with ProcessPoolExecutor(**pool_args) as pool:
         futures = [pool.submit(search, c, t, h, s0, n0, a.target, a.limit, part, a.plan_timeout) for c, t, h, s0, n0, part in jobs]
         for f in as_completed(futures):
