@@ -4,7 +4,7 @@ Fine-tuned checkpoints of Amazon FAR's [Ora](https://github.com/amazon-far/Ora) 
 for simulation benchmarks, with the code to train and evaluate them. The checkpoints are standard LeRobot `ora` policies:
 they load with `OraPolicy.from_pretrained`, and their action codecs with `--policy.action_codec`.
 
-**[Project page](https://yunbeiz.github.io/OraSim/)** · **[Models on Hugging Face](https://huggingface.co/OraSim)**
+**[Blog post](https://yunbeizhang.github.io/blog/orasim/)** · **[Models on Hugging Face](https://huggingface.co/OraSim)**
 
 ## News
 
@@ -117,7 +117,7 @@ ora_ft/       action spaces, data, trainer (LoRA or full), codec training, batch
 benchmarks/   one folder per benchmark: configs, codec checks, evaluation
 tools/        weight averaging, supervision, checkpoint evaluation, Hub upload
 tests/        data and inference parity with LeRobot
-docs/         project page
+docs/         figures and rollout videos used in this README
 ```
 
 ## Acknowledgements
