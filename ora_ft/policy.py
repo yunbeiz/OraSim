@@ -23,8 +23,17 @@ from lerobot.utils.constants import OBS_LANGUAGE_TOKENS
 from ora_ft import fast_init, spaces  # noqa: F401
 
 
+def resolve(path: str | Path) -> str:
+    """A local folder, or a Hub repository downloaded to one (a LoRA adapter has to be read from disk)."""
+    if Path(path).exists():
+        return str(path)
+    from huggingface_hub import snapshot_download
+
+    return snapshot_download(str(path))
+
+
 def load_policy(path: str | Path, device: str = "cuda", dtype: torch.dtype = torch.bfloat16) -> OraPolicy:
-    path = str(path)
+    path = resolve(path)
     config = PreTrainedConfig.from_pretrained(path)
     # loaded on the CPU: a float32 training checkpoint would take twice the GPU memory while it loads
     config.device, config.dtype, config.gradient_checkpointing = "cpu", dtype, False
@@ -51,6 +60,7 @@ def load_policy(path: str | Path, device: str = "cuda", dtype: torch.dtype = tor
 
 class OraRunner:
     def __init__(self, path: str | Path, device: str = "cuda", temperature: float | None = None):
+        path = resolve(path)
         self.policy, self.device = load_policy(path, device), device
         self.config = self.policy.config
         self.pre, _ = make_pre_post_processors(self.config, pretrained_path=str(path),
