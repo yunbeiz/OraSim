@@ -133,7 +133,7 @@ Code and checkpoints are released under Apache-2.0, as Ora and LeRobot are.
 
 ```bibtex
 @misc{zhang2026orasim,
-  title  = {OraSim: Fine-tuning Ora on Simulation Benchmarks},
+  title  = {OraSim: Fine-tuning Ora for Simulation Benchmarks},
   author = {Zhang, Yunbei and Wang, Haiyang},
   year   = {2026},
   url    = {https://github.com/yunbeiz/OraSim}
