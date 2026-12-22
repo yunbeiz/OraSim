@@ -19,6 +19,7 @@ they load with `OraPolicy.from_pretrained`, and their action codecs with `--poli
 | Benchmark | Checkpoint | Action codec | Result | Status |
 | --- | --- | --- | --- | --- |
 | LIBERO | [`OraSim/ora_libero`](https://huggingface.co/OraSim/ora_libero) | [`OraSim/ora_libero_codec`](https://huggingface.co/OraSim/ora_libero_codec) | 96.5% | released |
+| LIBERO (LoRA r32 adapter) | [`OraSim/ora_libero_lora`](https://huggingface.co/OraSim/ora_libero_lora) | [`OraSim/ora_libero_codec`](https://huggingface.co/OraSim/ora_libero_codec) | 95.8% | released |
 | RoboTwin 2.0 | | | | training |
 | RoboCasa | | | | next |
 
@@ -43,7 +44,7 @@ cost little; moving the target or the receptacle while the robot is on its way c
 
 | Benchmark | Episodes | Result |
 | --- | --- | --- |
-| LIBERO-MAX Lite | 800 cases, two episodes each | Base 60.4, Dynamic 46.9 |
+| LIBERO-MAX Lite | 800 cases, two episodes each | Base 60.4, Dynamic 46.9 (LoRA: 42.2, 30.6) |
 | LIBERO-PRO (object, swap, language, task) | 1,600 | running |
 | LIBERO-Plus | 10,030 | running |
 | LIBERO-MAX (full) | 8,000 cases | running |
