@@ -173,31 +173,45 @@ def search_in_chunks(jobs: list, found: dict, a, pool_args: dict) -> None:
     for key, st in state.items():
         close(key, st)
     nxt = {key: st["base"] for key, st in state.items()}
+    busy = {key: 0 for key in state}
+
+    def blocks_wanted(key, st):
+        """Blocks this pair still needs beyond those finished or running, from its solvable rate so far (blocks
+        running count at 80%). A free worker goes to the pair that needs the most, so no pair takes every worker."""
+        got, _ = prefix(st)
+        solved = sum(len(v) for v in st["done"].values())
+        rate = max((solved + 1) / (len(st["done"]) * C + 2), 0.02)
+        missing = a.target - len(st["have"]) - solved - 0.8 * busy[key] * C * rate
+        return missing / (C * rate)
+
     with ProcessPoolExecutor(**pool_args) as pool:
         running = {}
 
         def fill():
             while len(running) < a.workers:
-                added = False
+                best = None
                 for key, st in state.items():
-                    if len(running) >= a.workers:
-                        break
                     s = nxt[key]
                     while str(s) in st["done"]:
                         s += C
+                    nxt[key] = s
                     if not st["open"] or s - st["base"] >= st["left"]:
                         continue
-                    nxt[key] = s + C
-                    running[pool.submit(search_chunk, key[0], key[1], s, C, a.plan_timeout)] = key
-                    added = True
-                if not added:
+                    wanted = blocks_wanted(key, st)
+                    if best is None or wanted > best[0]:
+                        best = (wanted, key, s)
+                if best is None:
                     return
+                _, key, s = best
+                nxt[key], busy[key] = s + C, busy[key] + 1
+                running[pool.submit(search_chunk, key[0], key[1], s, C, a.plan_timeout)] = key
 
         fill()
         while running:
             finished, _ = wait(running, return_when=FIRST_COMPLETED)
             for f in finished:
                 key = running.pop(f)
+                busy[key] -= 1
                 try:
                     _, _, start, solved = f.result()
                 except Exception:
