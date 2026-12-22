@@ -1,0 +1,12 @@
+# LoRA, Ora's released action codec and 20-D contract (the Franka in the left arm's slot, the right arm idle)
+space: native20
+mode: lora
+lora_r: 32
+lora_alpha: 32
+batch_size: 16
+steps: 20000
+lr: 5.0e-5
+lr_end: 5.0e-6
+warmup: 500
+save_every: 2000
+val_episodes: 40

@@ -1,0 +1,18 @@
+# LoRA without history; image augmentation, and noise on state and action, so that single frames cannot be memorized
+space: delta7
+codec: ${ORA_ROOT}/codecs/libero_delta7
+n_history_steps: 1
+augment: true
+action_noise: 0.01    # 0.5 mm of 50 mm; the codec's own error is 1.7 mm
+state_noise: 0.01     # 1% of the range
+mode: lora
+lora_r: 32
+lora_alpha: 32
+batch_size: 64
+steps: 12000
+lr: 2.0e-4
+lr_end: 2.0e-5
+warmup: 300
+save_every: 500
+val_episodes: 40
+val_every: 500

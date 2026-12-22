@@ -1,0 +1,15 @@
+# Full fine-tune (FSDP2, float32 master weights), new 7-D codec, openpi's image augmentation
+space: delta7
+codec: ${ORA_ROOT}/codecs/libero_delta7
+mode: full
+augment: true
+batch_size: 8   # 40 GB GPUs
+accum: 2
+steps: 20000
+lr: 2.5e-5      # openpi's default
+lr_end: 2.5e-6
+warmup: 1000
+save_every: 2000
+keep_last: 1
+keep_every: 4000
+val_episodes: 40

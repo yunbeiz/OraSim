@@ -1,0 +1,13 @@
+.env
+.env.*
+*.key
+__pycache__/
+*.egg-info/
+runs/
+outputs/
+logs/
+wandb/
+*.safetensors
+*.pt
+*.parquet
+.DS_Store

@@ -1,0 +1,16 @@
+# lora_delta7_h1 with openpi's image augmentation
+space: delta7
+codec: ${ORA_ROOT}/codecs/libero_delta7
+n_history_steps: 1
+augment: true
+mode: lora
+lora_r: 32
+lora_alpha: 32
+batch_size: 64
+steps: 20000
+lr: 2.0e-4
+lr_end: 2.0e-5
+warmup: 300
+save_every: 500
+val_episodes: 40
+val_every: 500

@@ -1,0 +1,20 @@
+# RoboTwin 2.0, all 50 tasks: 2,500 clean and 25,000 randomized demonstrations (lerobot/robotwin_unified), three cameras
+repo_id: lerobot/robotwin_unified
+data_root: ${HF_LEROBOT_HOME}/lerobot/robotwin_unified
+space: joint14
+codec: ${ORA_ROOT}/codecs/robotwin_joint14_t10
+image_max_pixels: 81920   # 640x480 -> 320x256, 80 tokens per camera
+n_history_steps: 1
+augment: true
+action_noise: 0.001   # rad; a third of the codec's own error
+mode: lora
+lora_r: 32
+lora_alpha: 32
+batch_size: 48
+steps: 20000
+lr: 2.0e-4
+lr_end: 2.0e-5
+warmup: 300
+save_every: 1000
+val_episodes: 100
+val_every: 1000

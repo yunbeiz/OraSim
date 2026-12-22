@@ -1,0 +1,13 @@
+# LoRA, new 7-D codec on LIBERO's own actions
+space: delta7
+codec: ${ORA_ROOT}/codecs/libero_delta7
+mode: lora
+lora_r: 32
+lora_alpha: 32
+batch_size: 16
+steps: 20000
+lr: 5.0e-5
+lr_end: 5.0e-6
+warmup: 500
+save_every: 2000
+val_episodes: 40

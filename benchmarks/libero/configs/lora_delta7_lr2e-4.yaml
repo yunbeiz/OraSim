@@ -1,0 +1,13 @@
+# Learning-rate exploration: lora_delta7 with four times the learning rate
+space: delta7
+codec: ${ORA_ROOT}/codecs/libero_delta7
+mode: lora
+lora_r: 32
+lora_alpha: 32
+batch_size: 18
+steps: 20000
+lr: 2.0e-4
+lr_end: 2.0e-5
+warmup: 500
+save_every: 1000
+val_episodes: 40
