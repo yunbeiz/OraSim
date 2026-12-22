@@ -2,7 +2,7 @@
 """One RoboTwin 2.0 simulator process against an Ora policy server (`ora_ft.serve`).
 
 Run it in RoboTwin's environment with RoboTwin's folder as the working directory. Protocol of RoboTwin's script/eval_policy.py:
-seeds from 100000 on that the scripted expert solves (precomputed in seeds_official.json, so no motion planner is needed),
+seeds from 100000 on that the scripted expert solves (precomputed in seeds_100.json, so no motion planner is needed),
 its step limits, joint targets, an "unseen" instruction. Episodes are claimed one by one: any number of processes can share an
 output folder, and a second start continues.
 """
@@ -39,9 +39,9 @@ def main():
     p.add_argument("--socket", required=True)
     p.add_argument("--configs", default="demo_clean,demo_randomized")
     p.add_argument("--tasks", default="", help="default: all 50")
-    p.add_argument("--episodes", type=int, default=20, help="per task and configuration")
+    p.add_argument("--episodes", type=int, default=100, help="per task and configuration (the official protocol: 100)")
     p.add_argument("--pool", choices=("seen", "unseen"), default="unseen")
-    p.add_argument("--seeds", type=Path, default=Path(__file__).with_name("seeds_official.json"))
+    p.add_argument("--seeds", type=Path, default=Path(__file__).with_name("seeds_100.json"))
     a = p.parse_args()
     seeds = json.loads(a.seeds.read_text())
     for folder in ("claims", "results"):

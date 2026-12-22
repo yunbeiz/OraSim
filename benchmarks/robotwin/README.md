@@ -10,5 +10,9 @@
 - Evaluation: the official protocol (seeds the expert can solve, unseen instructions, official step limits), clean and randomized
   scenes. `GPUS="0 1 2 3" bash benchmarks/robotwin/run.sh <checkpoint> <output folder>`, then `python benchmarks/robotwin/summary.py`.
   `ROBOTWIN_ROOT` is a RoboTwin checkout with its assets, `ROBOTWIN_PYTHON` the Python of its environment.
+- Seeds: [`seeds_100.json`](seeds_100.json) holds 100 seeds per task and configuration that RoboTwin's scripted expert solves
+  (10,000 in all; the first 20 of each are those of `seeds_official.json`), found the way RoboTwin's `script/eval_policy.py`
+  finds them, with [`find_seeds.py`](find_seeds.py) and CuRobo's plan limit raised to 300 s. The evaluation reads them, so it
+  needs no motion planner.
 - Configs: [`configs/lora_joint14_h1_aug.yaml`](configs/lora_joint14_h1_aug.yaml) (LoRA) and
   [`configs/full_joint14_h1_aug.yaml`](configs/full_joint14_h1_aug.yaml) (full fine-tune, 80 GB GPUs).
