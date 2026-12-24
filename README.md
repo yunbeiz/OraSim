@@ -13,18 +13,19 @@
 </div>
 
 [Ora](https://github.com/amazon-far/Ora) is Amazon FAR's 9B real-time robot model. We fine-tune it on simulation benchmarks
-and release the checkpoints. **It reaches 96.5% on LIBERO, but drops to 46.9% on LIBERO-MAX, where the scene changes during
-the task.**
+and release the checkpoints. **It reaches 96.5% on LIBERO and 79.6% on LIBERO-Plus, where most changes are visual, but only
+45.4% on LIBERO-PRO, and on LIBERO-MAX it falls from 69.0% to 52.9% when the scene changes during the task.**
 
 ## News
 
+- **2026-12-23** · Robustness of `ora_libero`: 79.6% on LIBERO-Plus (10,030 episodes), 45.4% on LIBERO-PRO (1,600), and
+  69.0% / 52.9% (Base / Dynamic) on all 8,000 LIBERO-MAX cases, 9th of 18 policies on the
+  [LIBERO-MAX leaderboard](https://liberomax.github.io/#leaderboard).
 - **2026-12-22** · Released [`OraSim/ora_libero`](https://huggingface.co/OraSim/ora_libero) (96.5% on LIBERO) and its LoRA
   counterpart [`OraSim/ora_libero_lora`](https://huggingface.co/OraSim/ora_libero_lora) (95.8%).
-- **Coming soon** · RoboTwin 2.0 and RoboCasa checkpoints (training now); LIBERO-PRO, LIBERO-Plus and full LIBERO-MAX results.
+- **Coming soon** · RoboTwin 2.0 and RoboCasa checkpoints (training and evaluation under way).
 
 ## Results
-
-<p align="center"><img src="docs/assets/overview.png" width="85%" alt="LIBERO and LIBERO-MAX Lite, LoRA and full fine-tune"></p>
 
 | LIBERO | Spatial | Object | Goal | LIBERO-10 | **Average** |
 | --- | --- | --- | --- | --- | --- |
@@ -33,11 +34,22 @@ the task.**
 
 Success rate in %, 50 episodes for each of the 40 tasks (2,000 episodes). Ora without fine-tuning solves none.
 
-**When the scene changes.** [LIBERO-MAX](https://liberomax.github.io/) Lite runs each of 800 episodes twice: as it is (Base),
-and with one change in the middle of the task (Dynamic). Lighting, theme and camera changes barely matter. Moving the target or
-the receptacle while the robot reaches for it breaks most episodes.
+**When the scene is perturbed or changes.** The same checkpoint and inference on three LIBERO variants:
 
-<p align="center"><img src="docs/assets/max_events.png" width="80%" alt="LIBERO-MAX Lite success per event"></p>
+| Benchmark | What changes | Episodes | Success |
+| --- | --- | --- | --- |
+| [LIBERO-Plus](https://github.com/sylvestf/LIBERO-plus) | camera, lighting, background, sensor noise, layout, instruction wording, robot start | 10,030 | 79.6 |
+| [LIBERO-PRO](https://github.com/Zxy-MLlab/LIBERO-PRO) | object appearance, instruction wording, swapped object positions, a new task in the same scene | 1,600 | 45.4 |
+| [LIBERO-MAX](https://liberomax.github.io/), Base | each case as it is | 8,000 | 69.0 |
+| LIBERO-MAX, Dynamic | the same case with one change in the middle of the task | 8,000 | 52.9 |
+
+On the 800-case LIBERO-MAX Lite split the same run gives 68.6 / 52.6. Visual changes barely matter: sensor noise, lighting,
+background and camera all stay above 90% on LIBERO-Plus, and reworded instructions score 97.8% on LIBERO-PRO. Changes to where
+things are break it: a different robot start leaves 33.6%, swapped object positions 1.2%, and moving the target in the middle
+of the task drops LIBERO-MAX from 71.1% to 22.0%.
+
+<p align="center"><img src="docs/assets/robust.svg" width="70%" alt="LIBERO-Plus and LIBERO-PRO success per perturbation type"></p>
+<p align="center"><img src="docs/assets/max_events.svg" width="80%" alt="LIBERO-MAX success per event, Base and Dynamic, 1,000 cases each"></p>
 
 ## Models
 

@@ -22,8 +22,8 @@ export SERVE="--samples 8 --temperature 1.0 --adaptive 0 --execute 1 --ensemble 
 
 ```bash
 CK=OraSim/ora_libero
-# LIBERO-MAX Lite: the 800 cases of the model comparison, each run without and with the mid-task change
-MANIFEST=$LIBERO_MAX_REPO/benchmark/max8000/libero_max_pro_model_comparison_800.json bash benchmarks/libero_max/run.sh $CK runs/max_lite
+# LIBERO-MAX Lite: the benchmark's 800-case split, each case run without and with the mid-task change
+MANIFEST=$LIBERO_MAX_REPO/benchmark/lite/libero_max_lite.json bash benchmarks/libero_max/run.sh $CK runs/max_lite
 python benchmarks/libero_max/summary.py runs/max_lite
 # the full LIBERO-MAX (8,000 cases); ONLY=<file of case ids> splits it over machines
 bash benchmarks/libero_max/run.sh $CK runs/max8000
@@ -43,11 +43,20 @@ perturbation, so it is left out.
 
 | Benchmark | Result |
 | --- | --- |
-| LIBERO-MAX Lite (800 cases) | Base 60.4, Dynamic 46.9 |
-| LIBERO-PRO (1,600) | running |
-| LIBERO-Plus (10,030) | running |
-| LIBERO-MAX (8,000 cases) | running |
+| LIBERO-MAX (8,000 cases) | Base 69.0, Dynamic 52.9 |
+| LIBERO-MAX Lite (800 cases, from the same run) | Base 68.6, Dynamic 52.6 |
+| LIBERO-PRO (1,600) | 45.4 |
+| LIBERO-Plus (10,030) | 79.6 |
 
-LIBERO-MAX Lite per event (Base / Dynamic, 100 cases each): illumination switch 64 / 65, visual theme switch 60 / 60, camera
-shift 60 / 58, obstacle insertion 58 / 56, distractor burst 51 / 45, sensor noise onset 65 / 48, receptacle relocation 63 / 30,
-target relocation 62 / 13. In 106 cases the change was not triggered before the episode ended.
+LIBERO-MAX per event (Base / Dynamic, 1,000 cases each): illumination switch 72.5 / 71.7, visual theme switch 72.9 / 72.9,
+camera shift 71.5 / 67.0, obstacle insertion 65.9 / 60.7, distractor burst 49.0 / 40.2, sensor noise onset 73.7 / 55.2,
+receptacle relocation 75.1 / 33.7, target relocation 71.1 / 22.0. Of the 8,000 pairs, 3,985 succeed in both runs, 249 only
+in Dynamic, 1,532 only in Base and 2,234 in neither. In 674 cases the change was not triggered before the episode ended.
+Ora is 9th of 18 policies on the [leaderboard](https://liberomax.github.io/#leaderboard).
+
+LIBERO-Plus per dimension: sensor noise 94.6, lighting 94.2, background 92.6, camera viewpoint 90.4, object layout 79.5,
+instruction wording 79.2, robot initial state 33.6. LIBERO-PRO per perturbation (400 episodes each): instruction reworded
+97.8, object appearance 78.2, new task in the same scene 4.5, object positions swapped 1.2.
+
+An earlier version of this page gave Base 60.4 / Dynamic 46.9 as LIBERO-MAX Lite. That run used
+`benchmark/max8000/libero_max_pro_model_comparison_800.json`, 800 cases built on LIBERO-PRO, not the Lite split.
