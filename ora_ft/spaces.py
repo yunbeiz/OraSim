@@ -53,6 +53,8 @@ def _bimanual(pos: np.ndarray, matrix: np.ndarray, gripper: np.ndarray) -> np.nd
 
 def native_state(state8: np.ndarray) -> np.ndarray:
     """LIBERO state [pos, axis-angle, finger qpos x2] -> Ora's 20-D state (gripper: 1 open, 0 closed)."""
+    if state8.shape[-1] == 20:  # already Ora's layout (RoboTwin: robotwin_kin.native20)
+        return np.asarray(state8, dtype=np.float32)
     matrix = R.from_rotvec(state8[..., 3:6].reshape(-1, 3)).as_matrix().reshape(*state8.shape[:-1], 3, 3)
     return _bimanual(state8[..., :3], matrix, np.clip(state8[..., 6] / FINGER_OPEN, 0, 1))
 

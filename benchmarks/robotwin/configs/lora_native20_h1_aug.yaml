@@ -1,0 +1,20 @@
+# RoboTwin 2.0, all 50 tasks, in Ora's native 20-D contract: both arms' TCP poses (forward kinematics of the recorded
+# joints, ora_ft/robotwin_kin.py) with the released action codec, so the action tokens keep their pretrained meaning.
+# Otherwise lora_joint14_h1_aug.yaml (action noise is not implemented for 6-D rotations).
+repo_id: lerobot/robotwin_unified
+data_root: ${HF_LEROBOT_HOME}/lerobot/robotwin_unified
+space: native20
+image_max_pixels: 81920   # 640x480 -> 320x256, 80 tokens per camera
+n_history_steps: 1
+augment: true
+mode: lora
+lora_r: 32
+lora_alpha: 32
+batch_size: 48
+steps: 20000
+lr: 2.0e-4
+lr_end: 2.0e-5
+warmup: 300
+save_every: 1000
+val_episodes: 100
+val_every: 1000

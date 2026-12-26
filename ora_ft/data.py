@@ -14,7 +14,9 @@ from lerobot.datasets import LeRobotDataset
 from ora_ft import spaces
 
 # The released checkpoint's camera names, for the space that keeps its contract.
-NATIVE_CAMERAS = {"observation.images.image": "observation.images.base_0_rgb", "observation.images.image2": "observation.images.left_wrist_0_rgb"}
+NATIVE_CAMERAS = {"observation.images.image": "observation.images.base_0_rgb", "observation.images.image2": "observation.images.left_wrist_0_rgb",
+                  "observation.images.cam_high": "observation.images.base_0_rgb", "observation.images.cam_left_wrist": "observation.images.left_wrist_0_rgb",
+                  "observation.images.cam_right_wrist": "observation.images.right_wrist_0_rgb"}
 
 
 class OraWindows(Dataset):
@@ -31,7 +33,11 @@ class OraWindows(Dataset):
         edges = np.flatnonzero(np.diff(self.episode, prepend=self.episode[0] - 1))
         self.first = np.repeat(edges, np.diff(np.append(edges, len(self.episode))))
         self.last = np.repeat(np.append(edges[1:], len(self.episode)) - 1, np.diff(np.append(edges, len(self.episode))))
-        if space == "native20":
+        if space == "native20" and state.shape[-1] == 14:  # RoboTwin 2.0's two arms: TCP poses by forward kinematics
+            from ora_ft import robotwin_kin
+
+            self.state, self.action = robotwin_kin.native20(state), robotwin_kin.native20(action)
+        elif space == "native20":
             self.state, self.action = spaces.native_state(state), spaces.native_target(state, action)
         elif space in ("delta7", "joint14"):
             self.state, self.action = state, action
