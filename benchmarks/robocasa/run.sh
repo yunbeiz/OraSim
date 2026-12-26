@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 # RoboCasa (Cosmos Policy protocol) on the GPUs of one machine: one policy server and WORKERS simulator processes per GPU.
-#   GPUS="0 1 2 3" bash benchmarks/robocasa/run.sh <checkpoint> <output folder> [--seeds 195,196,197 --trials 50 ...]
+#   bash benchmarks/robocasa/run.sh OraSim/ora_robocasa runs/ora_robocasa_eval --seeds 195,196,197 --trials 50
+#   GPUS="0 1 2 3" WORKERS=4 bash benchmarks/robocasa/run.sh <checkpoint folder or Hub id> <output folder> [worker options]
 # ROBOCASA_ENV is a script that sets up a RoboCasa environment (robosuite 1.5, robocasa), ROBOCASA_PYTHON its Python, and
 # ROBOCASA_CONTROLLERS Cosmos Policy's robocasa_controller_configs.pkl.
-# SERVE holds options of the policy server, as SERVE="--samples 8 --temperature 1 --execute 2 --ensemble 0".
+# SERVE holds options of the policy server; the default is the released inference (8 chunks averaged, re-plan at every step,
+# each action the mean of all chunks that cover its step).
 set -euo pipefail
 source "$(dirname "$0")/../../setup/env.sh"
-CKPT=$(realpath "$1") OUT=$(mkdir -p "$2" && realpath "$2"); shift 2; mkdir -p "$OUT/logs" "$OUT/claims" "$OUT/results"
+CKPT=$1  # a Hub id is downloaded once here, before the servers start
+if [ -e "$CKPT" ]; then CKPT=$(realpath "$CKPT"); else CKPT=$(python -c "import sys; from huggingface_hub import snapshot_download as s; print(s(sys.argv[1]))" "$CKPT"); fi
+OUT=$(mkdir -p "$2" && realpath "$2"); shift 2; mkdir -p "$OUT/logs" "$OUT/claims" "$OUT/results"
 GPUS=${GPUS:-$(nvidia-smi --query-gpu=index --format=csv,noheader | tr '\n' ' ')} WORKERS=${WORKERS:-8}
+SERVE=${SERVE:-"--samples 8 --temperature 1.0 --adaptive 0 --execute 1 --ensemble 0"}
 servers=(); trap 'kill "${servers[@]}" 2>/dev/null || true' EXIT
 for g in $GPUS; do
-  CUDA_VISIBLE_DEVICES=$g python -m ora_ft.serve --ckpt "$CKPT" --socket "$OUT/server$g.sock" ${SERVE:-} > "$OUT/logs/server$g.log" 2>&1 & servers+=($!)
+  CUDA_VISIBLE_DEVICES=$g python -m ora_ft.serve --ckpt "$CKPT" --socket "$OUT/server$g.sock" $SERVE > "$OUT/logs/server$g.log" 2>&1 & servers+=($!)
 done
 for round in 1 2 3; do
   for c in "$OUT"/claims/*; do k=$(basename "$c"); [ -e "$c" ] && [ "${k%.failed*}" = "$k" ] && [ ! -e "$OUT/results/$k.json" ] && rm -f "$c"; done

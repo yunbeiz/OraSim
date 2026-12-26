@@ -14,16 +14,20 @@
 
 [Ora](https://github.com/amazon-far/Ora) is Amazon FAR's 9B real-time robot model. We fine-tune it on simulation benchmarks
 and release the checkpoints. **It reaches 96.5% on LIBERO and 79.6% on LIBERO-Plus, where most changes are visual, but only
-45.4% on LIBERO-PRO, and on LIBERO-MAX it falls from 69.0% to 52.9% when the scene changes during the task.**
+45.4% on LIBERO-PRO, and on LIBERO-MAX it falls from 69.0% to 52.9% when the scene changes during the task. On RoboCasa's 24
+kitchen tasks it reaches 48.4%.**
 
 ## News
 
+- **2026-12-26** · Released [`OraSim/ora_robocasa`](https://huggingface.co/OraSim/ora_robocasa): 48.4% on RoboCasa's 24 kitchen tasks
+  with Cosmos Policy's data and protocol (3,600 episodes), trained on 8 B200 GPUs in 11 h 20 min. What we tried and how it compares
+  to other policies: [blog](https://yunbeizhang.github.io/orasim/#robocasa), [benchmarks/robocasa](benchmarks/robocasa).
 - **2026-12-23** · Robustness of `ora_libero`: 79.6% on LIBERO-Plus (10,030 episodes), 45.4% on LIBERO-PRO (1,600), and
   69.0% / 52.9% (Base / Dynamic) on all 8,000 LIBERO-MAX cases, 9th of 18 policies on the
   [LIBERO-MAX leaderboard](https://liberomax.github.io/#leaderboard).
 - **2026-12-22** · Released [`OraSim/ora_libero`](https://huggingface.co/OraSim/ora_libero) (96.5% on LIBERO) and its LoRA
   counterpart [`OraSim/ora_libero_lora`](https://huggingface.co/OraSim/ora_libero_lora) (95.8%).
-- **Coming soon** · RoboTwin 2.0 and RoboCasa checkpoints (training and evaluation under way).
+- **Coming soon** · A RoboTwin 2.0 checkpoint (training and evaluation under way).
 
 ## Results
 
@@ -51,14 +55,27 @@ of the task drops LIBERO-MAX from 71.1% to 22.0%.
 <p align="center"><img src="docs/assets/robust.svg" width="70%" alt="LIBERO-Plus and LIBERO-PRO success per perturbation type"></p>
 <p align="center"><img src="docs/assets/max_events.svg" width="80%" alt="LIBERO-MAX success per event, Base and Dynamic, 1,000 cases each"></p>
 
+**RoboCasa.** The 24 kitchen tasks with [Cosmos Policy](https://github.com/NVlabs/cosmos-policy)'s data (about 50 human
+demonstrations per task) and protocol (50 trials per task and seed in 5 held-out kitchens, unseen objects, seeds 195, 196 and 197):
+
+| RoboCasa | Doors and drawers | Knobs, levers, buttons | Coffee machine | Pick and place | **Average** |
+| --- | --- | --- | --- | --- | --- |
+| `ora_robocasa` (full fine-tune) | 63.1 | 64.9 | 42.4 | 25.2 | **48.4** |
+
+Success rate in %, 3,600 episodes (49.3, 48.4 and 47.5% per seed). On the same data and protocol Cosmos Policy reports 67.1%, and
+44.4% when it is trained to predict only actions. Per-task results, what we tried and what did not help are in
+[benchmarks/robocasa](benchmarks/robocasa).
+
+<p align="center"><img src="docs/assets/robocasa_tasks.svg" width="70%" alt="RoboCasa success per task, 150 episodes each"></p>
+
 ## Models
 
 | Checkpoint | Benchmark | Action codec | Success |
 | --- | --- | --- | --- |
 | [`OraSim/ora_libero`](https://huggingface.co/OraSim/ora_libero) | LIBERO | [`OraSim/ora_libero_codec`](https://huggingface.co/OraSim/ora_libero_codec) | 96.5% |
 | [`OraSim/ora_libero_lora`](https://huggingface.co/OraSim/ora_libero_lora) | LIBERO | [`OraSim/ora_libero_codec`](https://huggingface.co/OraSim/ora_libero_codec) | 95.8% |
+| [`OraSim/ora_robocasa`](https://huggingface.co/OraSim/ora_robocasa) | RoboCasa (24 tasks, Cosmos Policy protocol) | [`OraSim/ora_robocasa_codec`](https://huggingface.co/OraSim/ora_robocasa_codec) | 48.4% |
 | RoboTwin 2.0 (50 tasks) | | | coming soon |
-| RoboCasa (24 tasks, Cosmos Policy protocol) | | | coming soon |
 
 They are standard LeRobot `ora` policies:
 
@@ -75,6 +92,7 @@ export ORA_ROOT=/data/ora                 # environment, data and runs go here
 bash setup/install.sh && bash setup/download.sh
 
 bash benchmarks/libero/eval.sh OraSim/ora_libero runs/ora_libero_eval    # all GPUs, 2,000 episodes
+bash benchmarks/robocasa/run.sh OraSim/ora_robocasa runs/ora_robocasa_eval --seeds 195,196,197 --trials 50   # needs a RoboCasa environment
 ```
 
 The checkpoints expect a new conversation at every step, which these evaluators do. LeRobot's `lerobot-eval` keeps one
@@ -87,16 +105,25 @@ conversation per episode, so it doesn't fit them yet.
 1. **A new action codec.** Ora's own codec is built for its two-arm robot, and only 63 of 100 LIBERO-Goal demos still succeed
    when replayed through it. A codec trained on LIBERO's 7-D actions (10 actions → 10 tokens) keeps 93.
 2. **One step per conversation.** With Ora's 4-step history the model copies its earlier actions and ignores the images.
-3. **Full fine-tune** of all 9B weights: 6,000 steps, batch 448, learning rate 2.5e-5 to 2.5e-6, then average the weights
-   of steps 5,000, 5,500 and 6,000.
-4. **Inference:** average 8 sampled action chunks and re-plan at every step.
+3. **Full fine-tune** of all 9B weights, learning rate 2.5e-5 to 2.5e-6. LIBERO: 6,000 steps at batch 448, then average the
+   weights of steps 5,000, 5,500 and 6,000. RoboCasa: 8,000 steps at batch 512, the last checkpoint.
+4. **Inference:** average 8 sampled action chunks, re-plan at every step, and execute the mean of all chunks that cover the step.
 
 ```bash
 torchrun --standalone --nproc-per-node=7 -m ora_ft.train benchmarks/libero/configs/full_delta7_c10_h1_aug.yaml
+torchrun --standalone --nproc-per-node=8 -m ora_ft.train benchmarks/robocasa/configs/full_delta7_c10_h1_aug.yaml
 ```
 
-Codec training, weight averaging and the runs that didn't make it are in [benchmarks/libero](benchmarks/libero). LIBERO-MAX,
-LIBERO-PRO and LIBERO-Plus are in [benchmarks/libero_max](benchmarks/libero_max).
+| Compute | LIBERO (`ora_libero`) | RoboCasa (`ora_robocasa`) |
+| --- | --- | --- |
+| GPUs | 7 x A800 (80 GB) | 8 x B200 |
+| Training | 6,000 steps at batch 448, about 13 h | 8,000 steps at batch 512, 11 h 20 min |
+| Evaluation | 2,000 episodes, a little over 1 h on the same GPUs | 3,600 episodes, about 7 h on the same GPUs |
+
+The full fine-tunes need 80 GB-class GPUs; evaluation fits on 40 GB A100s (one policy server of about 19 GB per GPU).
+
+Codec training, weight averaging and the runs that didn't make it are in [benchmarks/libero](benchmarks/libero) and
+[benchmarks/robocasa](benchmarks/robocasa). LIBERO-MAX, LIBERO-PRO and LIBERO-Plus are in [benchmarks/libero_max](benchmarks/libero_max).
 
 ## Citation
 
