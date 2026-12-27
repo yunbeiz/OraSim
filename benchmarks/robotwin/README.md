@@ -12,8 +12,8 @@ The released checkpoint is [`OraSim/ora_robotwin`](https://huggingface.co/OraSim
 
 Success rate in %, over 1,034 clean and 2,256 randomized episodes (18 to 21 and 31 to 48 per task; 95% intervals 51.8 to 57.8 and
 52.4 to 56.5). The episodes follow RoboTwin's own evaluation: seeds its scripted expert can solve (`seeds_100.json`), instructions
-the model has not seen, the official step limits. This is about a third of the full protocol (100 episodes per task and scene); the
-numbers will be updated when it is complete. Ora without fine-tuning solves 1 of 100 episodes.
+the model has not seen, the official step limits. This is about a third of the full protocol (100 episodes per task and scene), so a
+single task's number is rough (about ±15 points at 40 episodes). Ora without fine-tuning solves 1 of 100 episodes.
 
 Inference: at every step, 8 action chunks are drawn at temperature 1.0 and averaged, the first action is executed, and each executed
 action is the mean of all earlier chunks that cover its step (`run.sh`'s default).
