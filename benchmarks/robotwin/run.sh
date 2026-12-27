@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
 # RoboTwin 2.0 on the GPUs of one machine: one policy server and WORKERS simulator processes per GPU.
-#   GPUS="0 1 2 3" bash benchmarks/robotwin/run.sh <checkpoint> <output folder> [--configs demo_clean --episodes 20 ...]
+#   bash benchmarks/robotwin/run.sh OraSim/ora_robotwin runs/ora_robotwin_eval                (both scenes, 100 seeds per task)
+#   GPUS="0 1 2 3" bash benchmarks/robotwin/run.sh <checkpoint folder or Hub id> <output folder> [--configs demo_clean --episodes 20 ...]
 # ROBOTWIN_ROOT is a RoboTwin checkout with its assets, ROBOTWIN_PYTHON the Python of its environment.
-# SERVE holds options of the policy server, as SERVE="--samples 8 --temperature 1 --execute 2 --ensemble 0".
+# SERVE holds options of the policy server; the default is the released inference (8 chunks averaged, re-plan at every step,
+# each action the mean of all chunks that cover its step). WORKERS=3 fits a 40 GB GPU next to its policy server.
 set -euo pipefail
 source "$(dirname "$0")/../../setup/env.sh"
-CKPT=$(realpath "$1") OUT=$(mkdir -p "$2" && realpath "$2"); shift 2; mkdir -p "$OUT/logs" "$OUT/claims" "$OUT/results"
-GPUS=${GPUS:-$(nvidia-smi --query-gpu=index --format=csv,noheader | tr '\n' ' ')} WORKERS=${WORKERS:-8}
+CKPT=$1  # a Hub id is downloaded once here, before the servers start
+if [ -e "$CKPT" ]; then CKPT=$(realpath "$CKPT"); else CKPT=$(python -c "import sys; from huggingface_hub import snapshot_download as s; print(s(sys.argv[1]))" "$CKPT"); fi
+OUT=$(mkdir -p "$2" && realpath "$2"); shift 2; mkdir -p "$OUT/logs" "$OUT/claims" "$OUT/results"
+GPUS=${GPUS:-$(nvidia-smi --query-gpu=index --format=csv,noheader | tr '\n' ' ')} WORKERS=${WORKERS:-3}
+SERVE=${SERVE:-"--samples 8 --temperature 1.0 --adaptive 0 --execute 1 --ensemble 0"}
 servers=(); trap 'kill "${servers[@]}" 2>/dev/null || true' EXIT
 for g in $GPUS; do
-  CUDA_VISIBLE_DEVICES=$g python -m ora_ft.serve --ckpt "$CKPT" --socket "$OUT/server$g.sock" ${SERVE:-} > "$OUT/logs/server$g.log" 2>&1 & servers+=($!)
+  CUDA_VISIBLE_DEVICES=$g python -m ora_ft.serve --ckpt "$CKPT" --socket "$OUT/server$g.sock" $SERVE > "$OUT/logs/server$g.log" 2>&1 & servers+=($!)
 done
 for round in 1 2 3; do
   for c in "$OUT"/claims/*; do k=$(basename "$c"); [ -e "$c" ] && [ "${k%.failed*}" = "$k" ] && [ ! -e "$OUT/results/$k.json" ] && rm -f "$c"; done

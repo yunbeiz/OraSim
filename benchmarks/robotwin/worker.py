@@ -16,11 +16,16 @@ import time
 import zlib
 from pathlib import Path
 
+import numpy as np
+
 from sim import Episode
 
 _spec = importlib.util.spec_from_file_location("ora_client", Path(__file__).resolve().parents[2] / "ora_ft" / "client.py")
 ora_client = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ora_client)
+_spec = importlib.util.spec_from_file_location("robotwin_kin", Path(__file__).resolve().parents[2] / "ora_ft" / "robotwin_kin.py")
+kin = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(kin)
 
 
 def instruction(task: str, info: dict, pool: str, seed: int) -> str:
@@ -42,6 +47,9 @@ def main():
     p.add_argument("--episodes", type=int, default=100, help="per task and configuration (the official protocol: 100)")
     p.add_argument("--pool", choices=("seen", "unseen"), default="unseen")
     p.add_argument("--seeds", type=Path, default=Path(__file__).with_name("seeds_100.json"))
+    p.add_argument("--native", action="store_true", help="Ora's 20-D contract (a checkpoint trained with space native20): TCP poses in and out, IK back to joints")
+    p.add_argument("--lag", type=int, choices=(0, 1), default=0,
+                   help="1: act on each chunk one chunk after its observation, as Ora's release does (it predicts steps t+5..t+9); the first chunk holds still")
     a = p.parse_args()
     seeds = json.loads(a.seeds.read_text())
     for folder in ("claims", "results"):
@@ -62,13 +70,22 @@ def main():
             language = instruction(task, info, a.pool, seed)
             episode = Episode(task, config, seed, k)
             policy.reset()
-            over, waited = False, 0.0
+            over, waited, pending = False, 0.0, None
             while not over:
                 pictures, state = episode.observe()
+                sent = kin.native20(state.astype(np.float64)) if a.native else state
                 t1 = time.time()
-                chunk, _ = policy.request([pictures[c] for c in ("head_camera", "left_camera", "right_camera")], state, language,
+                chunk, _ = policy.request([pictures[c] for c in ("head_camera", "left_camera", "right_camera")], sent, language,
                                           seed=seed + episode.env.take_action_cnt)
                 waited += time.time() - t1
+                if a.lag:
+                    chunk, pending = (np.repeat(np.asarray(sent)[None], len(chunk), 0) if pending is None else pending), chunk
+                if a.native:  # absolute TCP poses -> joint targets, each IK starting from the previous solution
+                    targets, current = [], episode.state().astype(np.float64)
+                    for pose in chunk:
+                        current, _ = kin.joint14(np.asarray(pose, dtype=np.float64), current)
+                        targets.append(current)
+                    chunk = targets
                 over = any(episode.step(x) for x in chunk)
             row = dict(key=key, config=config, task=task, seed=seed, success=episode.success, steps=int(episode.env.take_action_cnt), language=language,
                        seconds=round(time.time() - t0, 1), policy_seconds=round(waited, 1))
