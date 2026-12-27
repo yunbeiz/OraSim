@@ -15,10 +15,14 @@
 [Ora](https://github.com/amazon-far/Ora) is Amazon FAR's 9B real-time robot model. We fine-tune it on simulation benchmarks
 and release the checkpoints. **It reaches 96.5% on LIBERO and 79.6% on LIBERO-Plus, where most changes are visual, but only
 45.4% on LIBERO-PRO, and on LIBERO-MAX it falls from 69.0% to 52.9% when the scene changes during the task. On RoboCasa's 24
-kitchen tasks it reaches 48.4%.**
+kitchen tasks it reaches 48.4%, and on RoboTwin 2.0's 50 two-arm tasks 54.6%.**
 
 ## News
 
+- **2026-12-27** · Released [`OraSim/ora_robotwin`](https://huggingface.co/OraSim/ora_robotwin): 54.6% on RoboTwin 2.0's 50 two-arm
+  tasks (54.8% clean, 54.4% randomized, 3,290 episodes), trained on 8 B200 GPUs in about 18 h. Fine-tuning in Ora's own action space
+  did much worse (about 12%), and Ora without fine-tuning solves 1%: [blog](https://yunbeizhang.github.io/orasim/#robotwin),
+  [benchmarks/robotwin](benchmarks/robotwin).
 - **2026-12-26** · Released [`OraSim/ora_robocasa`](https://huggingface.co/OraSim/ora_robocasa): 48.4% on RoboCasa's 24 kitchen tasks
   with Cosmos Policy's data and protocol (3,600 episodes), trained on 8 B200 GPUs in 11 h 20 min. What we tried and how it compares
   to other policies: [blog](https://yunbeizhang.github.io/orasim/#robocasa), [benchmarks/robocasa](benchmarks/robocasa).
@@ -27,7 +31,6 @@ kitchen tasks it reaches 48.4%.**
   [LIBERO-MAX leaderboard](https://liberomax.github.io/#leaderboard).
 - **2026-12-22** · Released [`OraSim/ora_libero`](https://huggingface.co/OraSim/ora_libero) (96.5% on LIBERO) and its LoRA
   counterpart [`OraSim/ora_libero_lora`](https://huggingface.co/OraSim/ora_libero_lora) (95.8%).
-- **Coming soon** · A RoboTwin 2.0 checkpoint (training and evaluation under way).
 
 ## Results
 
@@ -68,6 +71,20 @@ Success rate in %, 3,600 episodes (49.3, 48.4 and 47.5% per seed). On the same d
 
 <p align="center"><img src="docs/assets/robocasa_tasks.svg" width="70%" alt="RoboCasa success per task, 150 episodes each"></p>
 
+**RoboTwin 2.0.** The 50 two-arm tasks, trained on [`lerobot/robotwin_unified`](https://huggingface.co/datasets/lerobot/robotwin_unified)
+(50 clean and 500 randomized demonstrations per task) and tested as RoboTwin's own evaluation does (expert-solvable seeds, unseen
+instructions, official step limits):
+
+| RoboTwin 2.0 | Clean | Randomized | **Average** |
+| --- | --- | --- | --- |
+| `ora_robotwin` (full fine-tune) | 54.8 | 54.4 | **54.6** |
+
+Success rate in %, 1,034 clean and 2,256 randomized episodes, all 50 tasks. Keeping Ora's own end-effector actions and codec instead
+of joint targets stays near 12% at every step we checked, although that codec replays the demonstrations well (96 of 100); training
+twice as long and LoRA did not help either. Per-task results and what we tried are in [benchmarks/robotwin](benchmarks/robotwin).
+
+<p align="center"><img src="docs/assets/robotwin_steps.svg" width="70%" alt="RoboTwin success against training steps, joint targets against Ora's native actions"></p>
+
 ## Models
 
 | Checkpoint | Benchmark | Action codec | Success |
@@ -75,7 +92,7 @@ Success rate in %, 3,600 episodes (49.3, 48.4 and 47.5% per seed). On the same d
 | [`OraSim/ora_libero`](https://huggingface.co/OraSim/ora_libero) | LIBERO | [`OraSim/ora_libero_codec`](https://huggingface.co/OraSim/ora_libero_codec) | 96.5% |
 | [`OraSim/ora_libero_lora`](https://huggingface.co/OraSim/ora_libero_lora) | LIBERO | [`OraSim/ora_libero_codec`](https://huggingface.co/OraSim/ora_libero_codec) | 95.8% |
 | [`OraSim/ora_robocasa`](https://huggingface.co/OraSim/ora_robocasa) | RoboCasa (24 tasks, Cosmos Policy protocol) | [`OraSim/ora_robocasa_codec`](https://huggingface.co/OraSim/ora_robocasa_codec) | 48.4% |
-| RoboTwin 2.0 (50 tasks) | | | coming soon |
+| [`OraSim/ora_robotwin`](https://huggingface.co/OraSim/ora_robotwin) | RoboTwin 2.0 (50 tasks) | [`OraSim/ora_robotwin_codec`](https://huggingface.co/OraSim/ora_robotwin_codec) | 54.6% |
 
 They are standard LeRobot `ora` policies:
 
@@ -93,6 +110,8 @@ bash setup/install.sh && bash setup/download.sh
 
 bash benchmarks/libero/eval.sh OraSim/ora_libero runs/ora_libero_eval    # all GPUs, 2,000 episodes
 bash benchmarks/robocasa/run.sh OraSim/ora_robocasa runs/ora_robocasa_eval --seeds 195,196,197 --trials 50   # needs a RoboCasa environment
+bash setup/download.sh lerobot/robotwin_unified                                   # RoboTwin training data (80 GB), only to train
+bash benchmarks/robotwin/run.sh OraSim/ora_robotwin runs/ora_robotwin_eval        # needs a RoboTwin 2.0 environment
 ```
 
 The checkpoints expect a new conversation at every step, which these evaluators do. LeRobot's `lerobot-eval` keeps one
@@ -106,24 +125,27 @@ conversation per episode, so it doesn't fit them yet.
    when replayed through it. A codec trained on LIBERO's 7-D actions (10 actions → 10 tokens) keeps 93.
 2. **One step per conversation.** With Ora's 4-step history the model copies its earlier actions and ignores the images.
 3. **Full fine-tune** of all 9B weights, learning rate 2.5e-5 to 2.5e-6. LIBERO: 6,000 steps at batch 448, then average the
-   weights of steps 5,000, 5,500 and 6,000. RoboCasa: 8,000 steps at batch 512, the last checkpoint.
+   weights of steps 5,000, 5,500 and 6,000. RoboCasa: 8,000 steps at batch 512, the last checkpoint. RoboTwin: 15,000 steps at
+   batch 384 on RoboTwin's 14 joint targets (5 per chunk in 10 tokens), the last checkpoint.
 4. **Inference:** average 8 sampled action chunks, re-plan at every step, and execute the mean of all chunks that cover the step.
 
 ```bash
 torchrun --standalone --nproc-per-node=7 -m ora_ft.train benchmarks/libero/configs/full_delta7_c10_h1_aug.yaml
 torchrun --standalone --nproc-per-node=8 -m ora_ft.train benchmarks/robocasa/configs/full_delta7_c10_h1_aug.yaml
+torchrun --standalone --nproc-per-node=8 -m ora_ft.train benchmarks/robotwin/configs/full_joint14_h1_aug.yaml
 ```
 
-| Compute | LIBERO (`ora_libero`) | RoboCasa (`ora_robocasa`) |
-| --- | --- | --- |
-| GPUs | 7 x A800 (80 GB) | 8 x B200 |
-| Training | 6,000 steps at batch 448, about 13 h | 8,000 steps at batch 512, 11 h 20 min |
-| Evaluation | 2,000 episodes, a little over 1 h on the same GPUs | 3,600 episodes, about 7 h on the same GPUs |
+| Compute | LIBERO (`ora_libero`) | RoboCasa (`ora_robocasa`) | RoboTwin 2.0 (`ora_robotwin`) |
+| --- | --- | --- | --- |
+| GPUs | 7 x A800 (80 GB) | 8 x B200 | 8 x B200 |
+| Training | 6,000 steps at batch 448, about 13 h | 8,000 steps at batch 512, 11 h 20 min | 15,000 steps at batch 384, about 18 h |
+| Evaluation | 2,000 episodes, a little over 1 h on the same GPUs | 3,600 episodes, about 7 h on the same GPUs | 3,290 episodes, about 30 h on 14 A100s (40 GB) |
 
 The full fine-tunes need 80 GB-class GPUs; evaluation fits on 40 GB A100s (one policy server of about 19 GB per GPU).
 
-Codec training, weight averaging and the runs that didn't make it are in [benchmarks/libero](benchmarks/libero) and
-[benchmarks/robocasa](benchmarks/robocasa). LIBERO-MAX, LIBERO-PRO and LIBERO-Plus are in [benchmarks/libero_max](benchmarks/libero_max).
+Codec training, weight averaging and the runs that didn't make it are in [benchmarks/libero](benchmarks/libero),
+[benchmarks/robocasa](benchmarks/robocasa) and [benchmarks/robotwin](benchmarks/robotwin). On RoboTwin the runs that didn't make it
+cost another 48 h of the 8 B200s (a run twice as long and one in Ora's own action space) and about 45 h of 7 A100s (LoRA). LIBERO-MAX, LIBERO-PRO and LIBERO-Plus are in [benchmarks/libero_max](benchmarks/libero_max).
 
 ## Citation
 
