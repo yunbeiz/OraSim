@@ -32,7 +32,7 @@ instances and the task's own step limit, over seeds 195, 196 and 197 (3,600 epis
 
 Success rate in %, 150 episodes per task (3 seeds x 50).
 
-<p align="center"><img src="../../docs/assets/robocasa_tasks.svg" width="75%" alt="RoboCasa success per task, 150 episodes each, with 95% intervals"></p>
+<p align="center"><img src="../../docs/assets/robocasa_tasks.svg" width="75%" alt="RoboCasa success per task, 150 episodes each"></p>
 
 The same protocol and data as reported by others (we did not rerun these):
 
