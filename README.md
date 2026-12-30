@@ -6,10 +6,10 @@
 
 **Yunbei Zhang · Haiyang Wang**
 
-[![Blog](https://img.shields.io/badge/Blog-OraSim-f26a2a?style=for-the-badge)](https://yunbeizhang.github.io/orasim/)
-[![Models](https://img.shields.io/badge/%F0%9F%A4%97%20Models-OraSim-ffcc4d?style=for-the-badge)](https://huggingface.co/OraSim)
-[![Training curves](https://img.shields.io/badge/W%26B-Training%20curves-ffbe00?style=for-the-badge&logo=weightsandbiases&logoColor=black)](https://wandb.ai/yunbei-zhang/OraSim)
-[![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=for-the-badge)](LICENSE)
+[![Blog](https://img.shields.io/badge/Blog-OraSim-f26a2a?style=flat)](https://yunbeizhang.github.io/orasim/)
+[![Models](https://img.shields.io/badge/%F0%9F%A4%97%20Models-OraSim-ffcc4d?style=flat)](https://huggingface.co/OraSim)
+[![Training curves](https://img.shields.io/badge/W%26B-Training%20curves-ffbe00?style=flat&logo=weightsandbiases&logoColor=black)](https://wandb.ai/yunbei-zhang/OraSim)
+[![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat)](LICENSE)
 
 <a href="https://yunbeizhang.github.io/orasim/"><img src="docs/assets/orasim_teaser.gif" width="100%" alt="OraSim: Ora, how we fine-tune it, and results on LIBERO, RoboCasa and RoboTwin 2.0"></a>
 
