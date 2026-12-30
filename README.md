@@ -15,8 +15,8 @@
 
 </div>
 
-[Ora](https://github.com/amazon-far/Ora) is Amazon FAR's open 9B robot model. OraSim fine-tunes it on standard simulation
-benchmarks (LIBERO, RoboCasa and RoboTwin 2.0) and releases the code and checkpoints.
+[Ora](https://github.com/amazon-far/Ora) is Amazon FAR's open 9B robot model. OraSim is an unofficial implementation that
+fine-tunes it on standard simulation benchmarks (LIBERO, RoboCasa and RoboTwin 2.0) and releases the code and checkpoints.
 
 ## News
 
